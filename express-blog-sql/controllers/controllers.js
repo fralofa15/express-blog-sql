@@ -1,127 +1,69 @@
-import posts from "../data/data.js";
+import connection from "../data/db.js";
 
-function validatePostData(post) {
-    if (typeof post.title !== "string" || post.title.trim() === "") {
-        return "Il titolo è obbligatorio";
-    }
+async function index(request, response) {
+    const sql = "SELECT * FROM posts";
 
-    if (typeof post.content !== "string" || post.content.trim() === "") {
-        return "Il contenuto è obbligatorio";
-    }
+    const [posts] = await connection.query(sql);
 
-    if (typeof post.image !== "string" || post.image.trim() === "") {
-        return "L'immagine è obbligatoria";
-    }
-
-    if (!Array.isArray(post.tags) || post.tags.length === 0) {
-        return "Inserire almeno un tag";
-    }
-
-    const invalidTag = post.tags.find((tag) => {
-        return typeof tag !== "string" || tag.trim() === "";
-    });
-
-    if (invalidTag !== undefined) {
-        return "Ogni tag deve essere una stringa non vuota";
-    }
-
-    if (typeof post.slug !== "string" || post.slug.trim() === "") {
-        return "Lo slug è obbligatorio";
-    }
-
-    if (typeof post.published !== "boolean") {
-        return "Published deve essere un valore booleano";
-    }
-
-    if (!Number.isInteger(post.prep_time) || post.prep_time <= 0) {
-        return "Il tempo di preparazione deve essere un numero intero positivo";
-    }
-
-    if (
-        typeof post.created_at !== "string" ||
-        post.created_at.trim() === "" ||
-        isNaN(Date.parse(post.created_at))
-    ) {
-        return "La data di creazione non è valida";
-    }
-
-    return null;
-}
-
-
-function index(request, response) {
     response.status(200).json(posts);
 }
 
-function show(request, response) {
-    response.status(200).json(request.post);
+async function show(request, response) {
+    const { id } = request.params;
+
+    const postSql = "SELECT * FROM posts WHERE id = ?";
+
+    const [postResults] = await connection.query(postSql, [id]);
+
+    if (postResults.length === 0) {
+        return response.status(404).json({
+            error: "Post non trovato"
+        });
+    }
+
+    const post = postResults[0];
+
+    const tagsSql = `
+        SELECT tags.*
+        FROM tags
+        INNER JOIN post_tag
+        ON tags.id = post_tag.tag_id
+        WHERE post_tag.post_id = ?
+    `;
+
+    const [tags] = await connection.query(tagsSql, [id]);
+
+    post.tags = tags;
+
+    response.status(200).json(post);
 }
 
-function destroy(request, response) {
-    const postIndex = posts.indexOf(request.post);
+async function destroy(request, response) {
+    const { id } = request.params;
 
-    posts.splice(postIndex, 1);
+    const sql = "DELETE FROM posts WHERE id = ?";
 
-    console.log(posts);
+    const [result] = await connection.query(sql, [id]);
+
+    if (result.affectedRows === 0) {
+        return response.status(404).json({
+            error: "Post non trovato"
+        });
+    }
 
     response.sendStatus(204);
 }
 
 function store(request, response) {
-    const newPost = request.body;
-
-    const validationError = validatePostData(newPost);
-
-    if (validationError !== null) {
-        response.status(400).json({
-            error: validationError
-        });
-
-        return;
-    }
-
-    const postIds = posts.map((post) => {
-        return post.id;
+    response.status(501).json({
+        error: "Creazione post non ancora implementata con database"
     });
-
-    const newId = Math.max(...postIds) + 1;
-
-    newPost.id = newId;
-
-    posts.push(newPost);
-
-    console.log(posts);
-
-    response.status(201).json(newPost);
 }
 
 function update(request, response) {
-    const post = request.post;
-
-    const updatedPost = request.body;
-
-    const validationError = validatePostData(updatedPost);
-
-    if (validationError !== null) {
-        response.status(400).json({
-            error: validationError
-        });
-
-        return;
-    }
-
-    post.title = updatedPost.title;
-    post.content = updatedPost.content;
-    post.image = updatedPost.image;
-    post.tags = updatedPost.tags;
-    post.slug = updatedPost.slug;
-    post.published = updatedPost.published;
-    post.prep_time = updatedPost.prep_time;
-    post.created_at = updatedPost.created_at;
-
-    console.log(posts);
-
-    response.status(200).json(post);
+    response.status(501).json({
+        error: "Modifica post non ancora implementata con database"
+    });
 }
 
 export { index, show, destroy, store, update };
